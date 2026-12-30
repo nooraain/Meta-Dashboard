@@ -257,6 +257,15 @@ export async function loadDashboard(input: {
       currency,
       refreshedAt,
     };
+    if (previousLive.funnelLeadEmails == null && previousLive.funnelDemos == null) {
+      try {
+        const again = await metaLeadFunnel(range.previousSince, range.previousUntil);
+        previousLive.funnelLeadEmails = again?.leadEmails ?? null;
+        previousLive.funnelDemos = again?.demosBooked ?? null;
+      } catch (error) {
+        previousLive.amplitudeError ??= error instanceof Error ? error.message : "Amplitude rejected the key";
+      }
+    }
     notice = live.amplitudeError ?? previousLive.amplitudeError;
     previous = {
       period: "previous",

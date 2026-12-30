@@ -20,6 +20,48 @@ function credential(...names: string[]) {
   return "";
 }
 
+let amplitudeActive = 0;
+const amplitudeWaiters: (() => void)[] = [];
+
+async function withAmplitudeSlot<T>(run: () => Promise<T>) {
+  if (amplitudeActive >= 2) {
+    await new Promise<void>((resolve) => amplitudeWaiters.push(resolve));
+  }
+  amplitudeActive += 1;
+  try {
+    return await run();
+  } finally {
+    amplitudeActive -= 1;
+    amplitudeWaiters.shift()?.();
+  }
+}
+
+async function amplitudeFetch(url: URL, key: string, secret: string) {
+  return withAmplitudeSlot(() => amplitudeFetchOnce(url, key, secret));
+}
+
+async function amplitudeFetchOnce(url: URL, key: string, secret: string) {
+  const headers = { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}` };
+  let last: { status: number; body: { error?: string | { message?: string } } } | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch(url, { cache: "no-store", headers });
+    const body = (await response.json()) as { error?: string | { message?: string } };
+    if (response.ok) return body;
+    last = { status: response.status, body };
+    if (response.status !== 429 && response.status < 500) break;
+    await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+  }
+  const message =
+    typeof last?.body.error === "string"
+      ? last.body.error
+      : typeof last?.body.error === "object" && last.body.error?.message
+        ? last.body.error.message
+        : "";
+  const detail = message.replace(/\s+/g, " ").slice(0, 160);
+  const status = last?.status ?? 0;
+  throw new Error(detail ? `Amplitude rejected the key (${status}): ${detail}` : `Amplitude rejected the key (${status})`);
+}
+
 type Segmentation = {
   error?: string;
   data?: {
@@ -58,18 +100,7 @@ async function segment(since: string, until: string): Promise<Segmentation | nul
   url.searchParams.set("m", "uniques");
   url.searchParams.set("i", "1");
 
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`,
-    },
-  });
-  const body = (await response.json()) as Segmentation;
-  if (!response.ok) {
-    const detail = typeof body.error === "string" ? body.error.replace(/\s+/g, " ").slice(0, 160) : "";
-    throw new Error(detail ? `Amplitude rejected the key (${response.status}): ${detail}` : `Amplitude rejected the key (${response.status})`);
-  }
-  return body;
+  return (await amplitudeFetch(url, key, secret)) as Segmentation;
 }
 
 export async function facebookUniques(since: string, until: string): Promise<DemoSeries | null> {
@@ -151,26 +182,7 @@ export async function metaLeadFunnel(since: string, until: string): Promise<Meta
   url.searchParams.set("cs", String(FUNNEL_CONVERSION_SECONDS));
   url.searchParams.set("s", JSON.stringify(segment));
 
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`,
-    },
-  });
-  const body = (await response.json()) as {
-    error?: string | { message?: string };
-    data?: { cumulativeRaw?: number[] }[];
-  };
-  if (!response.ok) {
-    const message =
-      typeof body.error === "string"
-        ? body.error
-        : typeof body.error === "object" && body.error?.message
-          ? body.error.message
-          : "";
-    const detail = message.replace(/\s+/g, " ").slice(0, 160);
-    throw new Error(detail ? `Amplitude rejected the key (${response.status}): ${detail}` : `Amplitude rejected the key (${response.status})`);
-  }
+  const body = (await amplitudeFetch(url, key, secret)) as { data?: { cumulativeRaw?: number[] }[] };
   return funnelSteps(body);
 }
 
@@ -210,26 +222,7 @@ export async function testCampaignFunnel(since: string, until: string): Promise<
   url.searchParams.set("n", "active");
   url.searchParams.set("cs", String(FUNNEL_CONVERSION_SECONDS));
 
-  const response = await fetch(url, {
-    cache: "no-store",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`,
-    },
-  });
-  const body = (await response.json()) as {
-    error?: string | { message?: string };
-    data?: { cumulativeRaw?: number[] }[];
-  };
-  if (!response.ok) {
-    const message =
-      typeof body.error === "string"
-        ? body.error
-        : typeof body.error === "object" && body.error?.message
-          ? body.error.message
-          : "";
-    const detail = message.replace(/\s+/g, " ").slice(0, 160);
-    throw new Error(detail ? `Amplitude rejected the key (${response.status}): ${detail}` : `Amplitude rejected the key (${response.status})`);
-  }
+  const body = (await amplitudeFetch(url, key, secret)) as { data?: { cumulativeRaw?: number[] }[] };
   const raw = body.data?.[0]?.cumulativeRaw;
   if (!raw?.length) return null;
   return {
