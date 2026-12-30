@@ -1,8 +1,8 @@
-import { facebookUniques, metaLeadFunnel } from "@/lib/amplitude";
-import { ACCOUNT_ID, TIME_ZONE } from "@/lib/constants";
+import { facebookUniques, metaLeadFunnel, testCampaignFunnel } from "@/lib/amplitude";
+import { ACCOUNT_ID, TEST_CAMPAIGN_ID, TEST_CAMPAIGN_NAME, TIME_ZONE } from "@/lib/constants";
 import { inclusiveDays, ymdInZone } from "@/lib/dates";
 import { db, ensureSchema } from "@/lib/db";
-import { campaignWindow, demoCampaignWindow, insights, leadFormWindow, metrics } from "@/lib/meta";
+import { campaignWindow, demoCampaignWindow, insights, leadFormWindow, metrics, namedCampaignSpend } from "@/lib/meta";
 import { resolveRange, type ResolvedRange } from "@/lib/ranges";
 
 export type Period = {
@@ -20,6 +20,10 @@ export type Period = {
   demoSpend: number | null;
   funnelLeadEmails: number | null;
   funnelDemos: number | null;
+  testCampaignSpend: number | null;
+  testCampaignPageViews: number | null;
+  testCampaignForms: number | null;
+  testCampaignDemos: number | null;
   currency: string;
   refreshedAt: string;
 };
@@ -93,7 +97,7 @@ type TotalsRow = {
 };
 
 async function metaWindow(since: string, until: string) {
-  const [rows, uniques, funnel, leads, demoCampaigns] = await Promise.all([
+  const [rows, uniques, funnel, leads, demoCampaigns, testSpend, testFunnel] = await Promise.all([
     insights({ level: "account", since, until }),
     facebookUniques(since, until).then(
       (value) => ({ value, error: null as string | null }),
@@ -111,6 +115,14 @@ async function metaWindow(since: string, until: string) {
     ),
     leadFormWindow(since, until).catch(() => null),
     demoCampaignWindow(since, until).catch(() => null),
+    namedCampaignSpend(since, until, TEST_CAMPAIGN_ID, TEST_CAMPAIGN_NAME).catch(() => null),
+    testCampaignFunnel(since, until).then(
+      (value) => ({ value, error: null as string | null }),
+      (error: unknown) => ({
+        value: null,
+        error: error instanceof Error ? error.message : "Amplitude rejected the key",
+      }),
+    ),
   ]);
   const counted = rows[0]
     ? metrics(rows[0])
@@ -123,7 +135,11 @@ async function metaWindow(since: string, until: string) {
     demos: uniques.value?.total ?? null,
     funnelLeadEmails: funnel.value?.leadEmails ?? null,
     funnelDemos: funnel.value?.demosBooked ?? null,
-    amplitudeError: uniques.error ?? funnel.error,
+    testCampaignSpend: testSpend?.spend ?? null,
+    testCampaignPageViews: testFunnel.value?.pageViews ?? null,
+    testCampaignForms: testFunnel.value?.formSubmitted ?? null,
+    testCampaignDemos: testFunnel.value?.demosBooked ?? null,
+    amplitudeError: uniques.error ?? funnel.error ?? testFunnel.error,
   };
 }
 
@@ -154,6 +170,10 @@ function snapshotPeriod(row: SnapshotRow): Period {
     demoSpend: null,
     funnelLeadEmails: null,
     funnelDemos: null,
+    testCampaignSpend: null,
+    testCampaignPageViews: null,
+    testCampaignForms: null,
+    testCampaignDemos: null,
     currency: row.currency,
     refreshedAt: row.refreshed_at.toISOString(),
   };
@@ -230,6 +250,10 @@ export async function loadDashboard(input: {
       demoSpend: live.demoSpend,
       funnelLeadEmails: live.funnelLeadEmails,
       funnelDemos: live.funnelDemos,
+      testCampaignSpend: live.testCampaignSpend,
+      testCampaignPageViews: live.testCampaignPageViews,
+      testCampaignForms: live.testCampaignForms,
+      testCampaignDemos: live.testCampaignDemos,
       currency,
       refreshedAt,
     };
@@ -249,6 +273,10 @@ export async function loadDashboard(input: {
       demoSpend: previousLive.demoSpend,
       funnelLeadEmails: previousLive.funnelLeadEmails,
       funnelDemos: previousLive.funnelDemos,
+      testCampaignSpend: previousLive.testCampaignSpend,
+      testCampaignPageViews: previousLive.testCampaignPageViews,
+      testCampaignForms: previousLive.testCampaignForms,
+      testCampaignDemos: previousLive.testCampaignDemos,
       currency,
       refreshedAt,
     };
@@ -275,6 +303,10 @@ export async function loadDashboard(input: {
           demoSpend: null,
           funnelLeadEmails: null,
           funnelDemos: null,
+          testCampaignSpend: null,
+          testCampaignPageViews: null,
+          testCampaignForms: null,
+          testCampaignDemos: null,
           currency: currentTotals?.currency ?? currency,
           refreshedAt: currentTotals?.refreshed_at?.toISOString() ?? latest?.refreshed_at.toISOString() ?? refreshedAt,
         };
@@ -308,6 +340,10 @@ export async function loadDashboard(input: {
               demoSpend: null,
               funnelLeadEmails: null,
               funnelDemos: null,
+              testCampaignSpend: null,
+              testCampaignPageViews: null,
+              testCampaignForms: null,
+              testCampaignDemos: null,
               currency: previousTotals?.currency ?? currency,
               refreshedAt: previousTotals?.refreshed_at?.toISOString() ?? refreshedAt,
             }

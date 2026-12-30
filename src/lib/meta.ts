@@ -150,6 +150,20 @@ function isLeadCampaign(row: Insight) {
   return leadObjective(row.objective) || (leadFormResults(row) > 0 && demoResults(row) === 0);
 }
 
+export async function namedCampaignSpend(
+  since: string,
+  until: string,
+  campaignId: string,
+  campaignName: string,
+) {
+  const rows = await campaignObjectiveRows(since, until);
+  const byId = rows.filter((row) => row.campaign_id === campaignId);
+  const chosen = byId.length
+    ? byId
+    : rows.filter((row) => (row.campaign_name ?? "").includes(campaignName));
+  return { spend: campaignSpend(chosen) };
+}
+
 export async function campaignWindow(since: string, until: string) {
   const rows = await campaignObjectiveRows(since, until);
   return rows

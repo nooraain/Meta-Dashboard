@@ -1,3 +1,5 @@
+import { TEST_CAMPAIGN_UTM } from "@/lib/constants";
+
 type AmplitudePoint = number | { value?: number };
 
 export type DemoSeries = {
@@ -170,4 +172,69 @@ export async function metaLeadFunnel(since: string, until: string): Promise<Meta
     throw new Error(detail ? `Amplitude rejected the key (${response.status}): ${detail}` : `Amplitude rejected the key (${response.status})`);
   }
   return funnelSteps(body);
+}
+
+export type TestCampaignFunnel = {
+  pageViews: number;
+  formSubmitted: number;
+  demosBooked: number;
+};
+
+export async function testCampaignFunnel(since: string, until: string): Promise<TestCampaignFunnel | null> {
+  const key = credential("AMPLITUDE_API_KEY");
+  const secret = credential("AMPLITUDE_SECRET", "AMPLITUDE_SECRET_KEY");
+  if (!key || !secret) return null;
+
+  const events = [
+    {
+      event_type: "Page View",
+      filters: [
+        {
+          subprop_type: "event",
+          subprop_key: "utm_campaign",
+          subprop_op: "is",
+          subprop_value: [TEST_CAMPAIGN_UTM],
+        },
+      ],
+      group_by: [],
+    },
+    { event_type: "Form Submitted", filters: [], group_by: [] },
+    { event_type: "demo_booked", filters: [], group_by: [] },
+  ];
+
+  const url = new URL("https://amplitude.com/api/2/funnels");
+  for (const event of events) url.searchParams.append("e", JSON.stringify(event));
+  url.searchParams.set("start", since.replace(/-/g, ""));
+  url.searchParams.set("end", until.replace(/-/g, ""));
+  url.searchParams.set("mode", "ordered");
+  url.searchParams.set("n", "active");
+  url.searchParams.set("cs", String(FUNNEL_CONVERSION_SECONDS));
+
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`,
+    },
+  });
+  const body = (await response.json()) as {
+    error?: string | { message?: string };
+    data?: { cumulativeRaw?: number[] }[];
+  };
+  if (!response.ok) {
+    const message =
+      typeof body.error === "string"
+        ? body.error
+        : typeof body.error === "object" && body.error?.message
+          ? body.error.message
+          : "";
+    const detail = message.replace(/\s+/g, " ").slice(0, 160);
+    throw new Error(detail ? `Amplitude rejected the key (${response.status}): ${detail}` : `Amplitude rejected the key (${response.status})`);
+  }
+  const raw = body.data?.[0]?.cumulativeRaw;
+  if (!raw?.length) return null;
+  return {
+    pageViews: num(raw[0]),
+    formSubmitted: num(raw[1] ?? 0),
+    demosBooked: num(raw[raw.length - 1]),
+  };
 }
