@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CampaignTotal, DashboardRange, Period } from "@/lib/dashboard";
 
 function money(value: number, currency: string) {
@@ -151,11 +152,13 @@ export function PerformanceComparison({
   current,
   previous,
   currency,
+  afterDemo,
 }: {
   range: DashboardRange;
   current: Period;
   previous: Period | null;
   currency: string;
+  afterDemo?: ReactNode;
 }) {
   const currentCpa = ratio(current.demoSpend ?? current.spend, current.demos);
   const previousCpa = previous ? ratio(previous.demoSpend ?? previous.spend, previous.demos) : null;
@@ -234,6 +237,7 @@ export function PerformanceComparison({
           },
         ]}
       />
+      {afterDemo}
       <CompareTable
         title="Leads Performance (Meta)"
         caption="Lead spend is spend from lead campaigns. Leads are Meta lead (form) results. Cost per lead divides that spend by those results."

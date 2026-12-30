@@ -293,64 +293,70 @@ export function Dashboard({
             </p>
           </section>
 
-          <section className="rounded-2xl border border-line/80 bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-            <h2 className="text-base font-semibold tracking-tight text-ink">Custom Event Test Campaign</h2>
-            <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted">
-              Matches Amplitude Custom Event Test Campaign: Demo Form to Booked Demo Funnel. Campaign spend is Meta
-              spend for that campaign. Form Submitted and Demo Booked are unique users on the ordered funnel (Page View
-              with that utm campaign, then Form Submitted, then demo_booked within 30 days). Cost per event divides
-              campaign spend by those Amplitude counts.
-            </p>
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-              <Metric
-                label="Campaign Spend"
-                tone="pine"
-                value={current.testCampaignSpend == null ? "—" : money(current.testCampaignSpend, currency)}
-                previous={
-                  previous?.testCampaignSpend == null ? null : money(previous.testCampaignSpend, currency)
-                }
-                emptyHint="Waiting on Meta"
-              />
-              <Metric
-                label="Form Submitted"
-                tone="sea"
-                value={current.testCampaignForms == null ? "—" : integer(current.testCampaignForms)}
-                previous={previous?.testCampaignForms == null ? null : integer(previous.testCampaignForms)}
-                better="up"
-              />
-              <Metric
-                label="Demo Booked"
-                tone="clay"
-                value={current.testCampaignDemos == null ? "—" : integer(current.testCampaignDemos)}
-                previous={previous?.testCampaignDemos == null ? null : integer(previous.testCampaignDemos)}
-                better="up"
-              />
-              <Metric
-                label="Cost per Form"
-                tone="pine"
-                value={currentFacts.costPerForm == null ? "—" : money(currentFacts.costPerForm, currency)}
-                previous={previousFacts?.costPerForm == null ? null : money(previousFacts.costPerForm, currency)}
-                better="down"
-                emptyHint="Needs spend and forms"
-              />
-              <Metric
-                label="Cost per Demo"
-                tone="sea"
-                value={currentFacts.costPerDemo == null ? "—" : money(currentFacts.costPerDemo, currency)}
-                previous={previousFacts?.costPerDemo == null ? null : money(previousFacts.costPerDemo, currency)}
-                better="down"
-                emptyHint="Needs spend and demos"
-              />
-            </div>
-            {current.testCampaignPageViews != null ? (
-              <p className="mt-4 text-sm text-muted">
-                Funnel entry: {integer(current.testCampaignPageViews)} unique Page View users for this campaign in the
-                selected window.
-              </p>
-            ) : null}
-          </section>
-
-          <PerformanceComparison range={data.range} current={current} previous={previous} currency={currency} />
+          <PerformanceComparison
+            range={data.range}
+            current={current}
+            previous={previous}
+            currency={currency}
+            afterDemo={
+              <section className="rounded-2xl border border-line/80 bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+                <h2 className="text-base font-semibold tracking-tight text-ink">Custom Event Test Campaign</h2>
+                <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted">
+                  Matches Amplitude Custom Event Test Campaign: Demo Form to Booked Demo Funnel. Campaign spend is Meta
+                  spend for that campaign. Form Submitted and Demo Booked are unique users on the ordered funnel (Page View
+                  with that utm campaign, then Form Submitted, then demo_booked within 30 days). Cost per event divides
+                  campaign spend by those Amplitude counts.
+                </p>
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                  <Metric
+                    label="Campaign Spend"
+                    tone="pine"
+                    value={current.testCampaignSpend == null ? "—" : money(current.testCampaignSpend, currency)}
+                    previous={
+                      previous?.testCampaignSpend == null ? null : money(previous.testCampaignSpend, currency)
+                    }
+                    emptyHint="Waiting on Meta"
+                  />
+                  <Metric
+                    label="Form Submitted"
+                    tone="sea"
+                    value={current.testCampaignForms == null ? "—" : integer(current.testCampaignForms)}
+                    previous={previous?.testCampaignForms == null ? null : integer(previous.testCampaignForms)}
+                    better="up"
+                  />
+                  <Metric
+                    label="Demo Booked"
+                    tone="clay"
+                    value={current.testCampaignDemos == null ? "—" : integer(current.testCampaignDemos)}
+                    previous={previous?.testCampaignDemos == null ? null : integer(previous.testCampaignDemos)}
+                    better="up"
+                  />
+                  <Metric
+                    label="Cost per Form"
+                    tone="pine"
+                    value={currentFacts.costPerForm == null ? "—" : money(currentFacts.costPerForm, currency)}
+                    previous={previousFacts?.costPerForm == null ? null : money(previousFacts.costPerForm, currency)}
+                    better="down"
+                    emptyHint="Needs spend and forms"
+                  />
+                  <Metric
+                    label="Cost per Demo"
+                    tone="sea"
+                    value={currentFacts.costPerDemo == null ? "—" : money(currentFacts.costPerDemo, currency)}
+                    previous={previousFacts?.costPerDemo == null ? null : money(previousFacts.costPerDemo, currency)}
+                    better="down"
+                    emptyHint="Needs spend and demos"
+                  />
+                </div>
+                {current.testCampaignPageViews != null ? (
+                  <p className="mt-4 text-sm text-muted">
+                    Funnel entry: {integer(current.testCampaignPageViews)} unique Page View users for this campaign in the
+                    selected window.
+                  </p>
+                ) : null}
+              </section>
+            }
+          />
 
           <section className="rounded-2xl border border-line/80 bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
             <h2 className="text-base font-semibold tracking-tight text-ink">Daily spend</h2>
